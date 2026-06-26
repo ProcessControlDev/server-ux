@@ -51,6 +51,14 @@ class IrActionsServerMassEditLine(models.Model):
     @api.constrains("server_action_id", "field_id")
     def _check_field_model(self):
         """Check that all fields belong to the action model"""
+        # Skip during module install/upgrade: while the registry is not ready,
+        # ir.model.fields records for the action model may be transiently
+        # rewritten (e.g. updating hr_holidays), making field_id.model_id and
+        # server_action_id.model_id momentarily inconsistent and raising
+        # spuriously, which aborts `-u`. The check still runs for real
+        # user/UI writes once the registry is ready.
+        if not self.env.registry.ready:
+            return
         if any(rec.field_id.model_id != rec.server_action_id.model_id for rec in self):
             raise ValidationError(
                 _("Mass edit fields should belong to the server action model.")
